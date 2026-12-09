@@ -6,7 +6,9 @@
 //! today often carries yesterday's work, or a colleague's merged in.
 
 use crate::gitlab::{Commit, Event, Gitlab, PushData, User};
-use chrono::{DateTime, Days, Local, NaiveDate};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -16,8 +18,8 @@ pub fn find_tasks(gitlab: &Gitlab, subject: &Value) -> Result<Value, String> {
     let me = gitlab.user()?;
     // The feed's window is in GitLab's days, exclusive at both ends; a day
     // either side covers any time zone, and each commit's own moment decides.
-    let after = date.checked_sub_days(Days::new(1)).unwrap_or(date).format("%Y-%m-%d").to_string();
-    let before = date.checked_add_days(Days::new(1)).unwrap_or(date).format("%Y-%m-%d").to_string();
+    let after = date.yesterday().unwrap_or(date).to_string();
+    let before = date.tomorrow().unwrap_or(date).to_string();
     let pushes = gitlab.pushes(&me, &after, &before)?;
 
     let mut commits = Vec::new();
@@ -44,9 +46,9 @@ pub fn find_tasks(gitlab: &Gitlab, subject: &Value) -> Result<Value, String> {
 }
 
 /// The day a `find_tasks` subject names: `kasl report --json`'s `date`.
-fn day_of(subject: &Value) -> Result<NaiveDate, String> {
+fn day_of(subject: &Value) -> Result<Date, String> {
     let raw = subject.get("date").and_then(Value::as_str).ok_or("kasl sent no day: the subject has no date")?;
-    NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| format!("kasl sent a day this plugin cannot read: {raw}"))
+    raw.parse::<Date>().map_err(|_| format!("kasl sent a day this plugin cannot read: {raw}"))
 }
 
 fn is_push(event: &Event) -> bool {
@@ -81,7 +83,7 @@ fn is_null_sha(sha: &str) -> bool {
 
 /// The offered tasks: one per commit by the person on the day, its first
 /// line as the name and its short SHA as the reference.
-pub fn tasks(commits: &[Commit], me: &User, date: NaiveDate) -> Vec<Value> {
+pub fn tasks(commits: &[Commit], me: &User, date: Date) -> Vec<Value> {
     let mut seen = HashSet::new();
     commits
         .iter()
@@ -106,13 +108,13 @@ fn written_by(commit: &Commit, me: &User) -> bool {
 
 /// On the day, in this machine's time zone - the one kasl's day is kept in.
 /// The moment it was written, or committed when GitLab gave no other.
-fn written_on(commit: &Commit, date: NaiveDate) -> bool {
+fn written_on(commit: &Commit, date: Date) -> bool {
     commit
         .authored_date
         .as_deref()
         .or(commit.committed_date.as_deref())
-        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
-        .is_some_and(|moment| moment.with_timezone(&Local).date_naive() == date)
+        .and_then(|raw| raw.parse::<Timestamp>().ok())
+        .is_some_and(|moment| moment.to_zoned_datetime(TimeZone::system()).date() == date)
 }
 
 #[cfg(test)]
@@ -130,20 +132,20 @@ mod tests {
     }
 
     /// A commit written at noon of `date` in this machine's zone.
-    fn commit(sha: &str, message: &str, email: Option<&str>, name: Option<&str>, date: NaiveDate) -> Commit {
-        let noon = date.and_hms_opt(12, 0, 0).unwrap().and_local_timezone(Local).unwrap();
+    fn commit(sha: &str, message: &str, email: Option<&str>, name: Option<&str>, date: Date) -> Commit {
+        let noon = date.at(12, 0, 0, 0).to_zoned_datetime(TimeZone::system()).unwrap();
         Commit {
             id: sha.into(),
             message: message.into(),
             author_email: email.map(str::to_string),
             author_name: name.map(str::to_string),
-            authored_date: Some(noon.to_rfc3339()),
+            authored_date: Some(noon.timestamp().to_string()),
             committed_date: None,
         }
     }
 
-    fn day() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 11, 2).unwrap()
+    fn day() -> Date {
+        jiff::civil::date(2026, 11, 2)
     }
 
     #[test]
@@ -168,7 +170,7 @@ mod tests {
 
     #[test]
     fn a_colleagues_commit_and_yesterdays_are_left_out() {
-        let yesterday = day().pred_opt().unwrap();
+        let yesterday = day().yesterday().unwrap();
         let commits = [
             commit("a1", "Theirs", Some("bob@example.com"), Some("Bob"), day()),
             commit("b1", "Mine, but yesterday", Some("ann@example.com"), None, yesterday),

@@ -19,7 +19,7 @@ exclude = [
 ]
 
 [dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+jiff = "1.1.1"
 # The same client and TLS kasl itself uses, so a GitLab behind a company CA
 # that kasl reaches is one this plugin reaches too.
 reqwest = { version = "0.13.5", features = ["blocking", "json", "query"] }
