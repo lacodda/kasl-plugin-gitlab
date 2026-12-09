@@ -8,6 +8,16 @@ last release, which follow [Conventional Commits](https://www.conventionalcommit
 $ git cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md
 ```
 
+## 🎉 [0.1.1] - 2026-12-09
+
+### 🛟 Miscellaneous Tasks
+
+- Leave the full gate to CI
+
+### 🛠️ Bug Fixes
+
+- Link the C runtime statically on Windows
+
 ## 🎉 [0.1.0] - 2026-11-02
 
 ### ✨ Features

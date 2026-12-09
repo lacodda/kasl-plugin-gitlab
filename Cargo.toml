@@ -1,6 +1,6 @@
 [package]
 name = "kasl-plugin-gitlab"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Brings the GitLab issues and merge requests waiting on you into kasl's inbox, and the day's commits into kasl task find"
