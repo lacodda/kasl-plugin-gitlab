@@ -35,6 +35,12 @@ jobs:
       # member for the release target and package the wrong binary.
       - name: Build
         run: cargo build --release --package kasl-plugin-gitlab --target ${{ matrix.target }}
+      # What ships for Windows must start on a clean Windows, which has no
+      # VC++ redistributable (.cargo/config.toml links the runtime statically).
+      - name: No Visual C++ runtime import
+        if: runner.os == 'Windows'
+        shell: bash
+        run: tools/no-vc-runtime.sh "target/${{ matrix.target }}/release/kasl-plugin-gitlab.exe"
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

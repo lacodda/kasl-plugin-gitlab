@@ -32,6 +32,12 @@ jobs:
         run: cargo test
       - name: Build
         run: cargo build --release
+      # A clean Windows has no VC++ redistributable; the runner has one, so
+      # nothing else here would notice an executable that needs it.
+      - name: No Visual C++ runtime import
+        if: runner.os == 'Windows'
+        shell: bash
+        run: tools/no-vc-runtime.sh target/release/kasl-plugin-gitlab.exe
 
   # rust-version is a promise to anyone running `cargo install`. Without a job
   # that actually builds on it, the number silently rots the first time a new
